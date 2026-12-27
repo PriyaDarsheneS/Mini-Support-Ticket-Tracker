@@ -145,7 +145,13 @@ function App() {
                 <span className="ticket-main"><strong>{ticket.title}</strong><span>#{ticket.id} · {urgencyExplanation(ticket)}</span></span>
                 <span className={`badge status-${ticket.status.toLowerCase()}`}>{ticket.status.replace('_', ' ')}</span>
                 <span className={`badge priority-${ticket.priority.toLowerCase()}`}>{ticket.priority}</span>
-                <span className="ticket-age">{overdue && <span className="urgency">! </span>}{ageLabel(ticket.createdAt, now)}</span>
+                <span className="ticket-age">
+                  <time dateTime={ticket.createdAt} title={`Created ${date(ticket.createdAt)}`} aria-label={`Created ${date(ticket.createdAt)}`}>
+                    {new Date(ticket.createdAt).toLocaleDateString(undefined, { year: '2-digit', month: 'numeric', day: 'numeric' })}
+                  </time>
+                  <br />
+                  {overdue && <span className="urgency">! </span>}{ageLabel(ticket.createdAt, now)}
+                </span>
               </button>
             })}</div>}
         </section>
