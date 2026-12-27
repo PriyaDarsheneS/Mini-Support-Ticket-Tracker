@@ -112,6 +112,8 @@ Base URL: `http://localhost:8080/api`
 | `PATCH` | `/tickets/{id}` | Update ticket status using its current version | `200 OK`; `409 Conflict` for a stale version |
 | `DELETE` | `/tickets/{id}` | Delete a ticket (bonus feature) | `204 No Content` |
 
+Swagger UI is available at <http://localhost:8080/swagger-ui/index.html> and the OpenAPI document at <http://localhost:8080/v3/api-docs> when the backend starts.
+
 Create request:
 
 ```json
