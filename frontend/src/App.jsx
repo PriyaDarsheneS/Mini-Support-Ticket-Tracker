@@ -20,6 +20,7 @@ function elapsedHours(createdAt, now) {
 function App() {
   const [allTickets, setAllTickets] = useState([])
   const [filter, setFilter] = useState('')
+  const [priorityFilter, setPriorityFilter] = useState('')
   const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -51,11 +52,16 @@ function App() {
   }, [])
 
   const tickets = useMemo(() => filter
-    ? allTickets.filter((ticket) => ticket.status === filter)
-    : allTickets, [allTickets, filter])
+    ? allTickets.filter((ticket) => ticket.status === filter && (!priorityFilter || ticket.priority === priorityFilter))
+    : priorityFilter ? allTickets.filter((ticket) => ticket.priority === priorityFilter) : allTickets,
+  [allTickets, filter, priorityFilter])
 
   const overdueCount = useMemo(
     () => allTickets.filter((ticket) => ticket.status === 'OPEN' && now - new Date(ticket.createdAt).getTime() > 86400000).length,
+    [allTickets, now],
+  )
+  const unresolvedDaysCount = useMemo(
+    () => allTickets.filter((ticket) => ticket.status !== 'RESOLVED' && now - new Date(ticket.createdAt).getTime() >= 2 * 86400000).length,
     [allTickets, now],
   )
 
@@ -128,19 +134,24 @@ function App() {
         <div className="pulse-icon">⌁</div><div className="pulse-copy"><span className="eyebrow">TICKET PULSE</span><strong>Queue health, in real time</strong><small>Urgency signals from your active tickets</small></div>
         <div className={`pulse-metric ${stats.highPriority ? 'pulse-warn' : ''}`}><span className="pulse-dot high-dot" />{stats.highPriority} <small>HIGH PRIORITY</small></div>
         <div className={`pulse-metric ${overdueCount ? 'pulse-danger' : ''}`}><span className="pulse-dot overdue-dot" />{overdueCount} <small>OPEN OVER 24H</small></div>
+        <div className={`pulse-metric ${unresolvedDaysCount ? 'pulse-danger' : ''}`}><span className="pulse-dot overdue-dot" />{unresolvedDaysCount} <small>UNRESOLVED 2+ DAYS</small></div>
       </section>
 
       <div className="content-grid">
         <section className="panel list-panel">
-          <div className="panel-heading"><div><p className="eyebrow">YOUR WORKSPACE</p><h2>Tickets <span className="count-pill">{tickets.length}</span></h2></div>
-            <label className="filter-control"><span>Filter</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All statuses</option>{statuses.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}</select></label>
+          <div className="panel-heading ticket-list-heading"><div><p className="eyebrow">YOUR WORKSPACE</p><h2>Tickets <span className="count-pill">{tickets.length}</span></h2></div>
+            <div className="list-filters">
+              <label className="filter-control"><span>Status</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All</option>{statuses.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}</select></label>
+              <label className="filter-control"><span>Priority</span><select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option value="">All</option>{priorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}</select></label>
+            </div>
           </div>
           {loading ? <div className="state-box"><span className="spinner" />Loading tickets…</div> :
             error ? <div className="state-box empty"><strong>Tickets are unavailable</strong><span>Check the API connection, then try again.</span><button className="retry-button" onClick={refresh}>Retry</button></div> :
-            tickets.length === 0 ? <div className="state-box empty"><span className="empty-icon">▤</span><strong>{filter ? 'No tickets match this filter' : 'Your queue is clear'}</strong><span>{filter ? 'Try another status filter.' : 'Create a ticket to get the conversation started.'}</span></div> :
+            tickets.length === 0 ? <div className="state-box empty"><span className="empty-icon">▤</span><strong>{filter || priorityFilter ? 'No tickets match these filters' : 'Your queue is clear'}</strong><span>{filter || priorityFilter ? 'Try clearing one or both filters.' : 'Create a ticket to get the conversation started.'}</span></div> :
             <div className="ticket-list">{tickets.map((ticket) => {
               const overdue = ticket.status === 'OPEN' && now - new Date(ticket.createdAt).getTime() > 86400000
-              return <button className={`ticket-row ${selected?.id === ticket.id ? 'selected' : ''} ${overdue ? 'is-overdue' : ''}`} key={ticket.id} onClick={() => setSelected(ticket)}>
+              const needsAttention = ticket.status !== 'RESOLVED' && now - new Date(ticket.createdAt).getTime() >= 2 * 86400000
+              return <button className={`ticket-row ${selected?.id === ticket.id ? 'selected' : ''} ${overdue ? 'is-overdue' : ''} ${needsAttention ? 'needs-attention' : ''}`} key={ticket.id} onClick={() => setSelected(ticket)}>
                 <span className={`priority-mark ${ticket.priority.toLowerCase()}`} />
                 <span className="ticket-main"><strong>{ticket.title}</strong><span>#{ticket.id} · {urgencyExplanation(ticket)}</span></span>
                 <span className={`badge status-${ticket.status.toLowerCase()}`}>{ticket.status.replace('_', ' ')}</span>
@@ -150,7 +161,8 @@ function App() {
                     {new Date(ticket.createdAt).toLocaleDateString(undefined, { year: '2-digit', month: 'numeric', day: 'numeric' })}
                   </time>
                   <br />
-                  {overdue && <span className="urgency">! </span>}{ageLabel(ticket.createdAt, now)}
+                  {needsAttention ? <span className="urgency" title="Unresolved for at least 2 days">⚠ </span> : overdue && <span className="urgency">! </span>}
+                  {ageLabel(ticket.createdAt, now)}
                 </span>
               </button>
             })}</div>}
@@ -173,7 +185,9 @@ function App() {
               <div className="detail-body"><h3>{selected.title}</h3><p className="detail-description">{selected.description}</p>
                 <div className="detail-tags"><span className={`badge priority-${selected.priority.toLowerCase()}`}>{selected.priority} PRIORITY</span><span className={`badge status-${selected.status.toLowerCase()}`}>{selected.status.replace('_', ' ')}</span></div>
                 <dl><div><dt>Created</dt><dd>{date(selected.createdAt)}</dd></div><div><dt>Age</dt><dd>{ageLabel(selected.createdAt, now)}</dd></div><div><dt>Last updated</dt><dd>{date(selected.updatedAt)}</dd></div></dl>
-                {selected.status === 'OPEN' && now - new Date(selected.createdAt).getTime() > 86400000 && <div className="overdue-note">⚠ HIGH ATTENTION · This open ticket has waited over 24 hours.</div>}
+                {selected.status !== 'RESOLVED' && now - new Date(selected.createdAt).getTime() >= 2 * 86400000
+                  ? <div className="overdue-note">⚠ UNRESOLVED FOR 2+ DAYS · Follow up is recommended.</div>
+                  : selected.status === 'OPEN' && now - new Date(selected.createdAt).getTime() > 86400000 && <div className="overdue-note">⚠ HIGH ATTENTION · This open ticket has waited over 24 hours.</div>}
                 <label className="status-update">Update status<select value={selected.status} onChange={(event) => changeStatus(selected, event.target.value)}>{statuses.map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}</select></label>
                 <button className="delete-button" onClick={() => removeTicket(selected)}>Delete ticket</button>
               </div>}

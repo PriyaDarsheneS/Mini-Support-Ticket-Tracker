@@ -242,8 +242,10 @@ Ticket Pulse combines dashboard counts from `/tickets/stats` with ticket timesta
 
 - Total, open, in-progress, resolved, and HIGH-priority counts are computed by one grouped SQL aggregation (`GROUP BY status, priority`).
 - Count and per-ticket warning for open tickets older than 24 hours.
+- A follow-up warning for any non-resolved ticket at least 48 hours old.
 - Ticket age is calculated dynamically in the browser from `createdAt` (refreshed every minute); no age or overdue flag is saved.
 - Each row explains its urgency, for example “HIGH priority, open for 30 hours”; details identify resolved tickets and overdue open work.
+- The ticket list can filter by status and priority together; these filters operate on the full ticket list returned by the API.
 
 There are no extra tables, scheduled jobs, or additional backend services for this feature.
 
